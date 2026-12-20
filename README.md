@@ -38,6 +38,14 @@ print(calibration(y, oof_proba, n_bins=10))
 3. 区块大小是参数，不是常数：`block_km` 必须显式给出。
 4. 除 numpy 外零依赖。
 
+## 示例：泄漏有多大
+
+```bash
+PYTHONPATH=src python3 examples/inflation_demo.py
+```
+
+合成数据、固定随机种子；标签空间聚集、特征只含坐标，打印随机 CV 与分块 CV 的 AUC、膨胀、计分分母与正例数。
+
 ## 与相邻项目的关系
 
 - `blockCV`（R）提供空间折；本库补上校准、提升度、阈值选择与一次性的审计报告。
