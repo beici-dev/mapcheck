@@ -1,5 +1,7 @@
 # mapcheck
 
+[![CI](https://github.com/beici-dev/mapcheck/actions/workflows/ci.yml/badge.svg)](https://github.com/beici-dev/mapcheck/actions/workflows/ci.yml)
+
 > 空间预测的诚实评估：先拿走地面，再看分数。
 
 给远景图、化探异常图这类**空间自相关、正例稀少**的预测做评估与决策层：
