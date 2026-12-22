@@ -25,7 +25,8 @@ from mapcheck import LogisticRegression, audit, lift, calibration
 report = audit(lambda: LogisticRegression(), X, y, lat, lon, block_km=110)
 print(report)
 # {'random_auc': ..., 'blocked_auc': ..., 'inflation': ...,
-#  'block_km': 110.0, 'n_scored': ..., 'n_total': ..., 'positives': ...}
+#  'block_km': 110.0, 'n_scored': ..., 'n_scored_random': ...,
+#  'n_total': ..., 'positives': ...}
 
 print(lift(y, oof_proba, fractions=(0.1,)))
 print(calibration(y, oof_proba, n_bins=10))

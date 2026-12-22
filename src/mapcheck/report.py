@@ -28,6 +28,7 @@ def audit(make_model, X, y, lat, lon, block_km: float,
         "inflation": a_r - a_s,
         "block_km": float(block_km),
         "n_scored": int((~np.isnan(oof_s)).sum()),
+        "n_scored_random": int((~np.isnan(oof_r)).sum()),
         "n_total": int(len(y)),
         "positives": int(y.sum()),
     }

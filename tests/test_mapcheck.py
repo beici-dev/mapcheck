@@ -8,7 +8,7 @@ import numpy as np
 from mapcheck import (
     KNN, LogisticRegression, auc, audit, block_ids, brier, buffer_train,
     calibration, choose_threshold, expected_calibration_error, group_folds,
-    lift, random_folds, spatial_folds, to_km,
+    lift, oof_predict, random_folds, spatial_folds, to_km,
 )
 
 
@@ -62,6 +62,41 @@ class FoldsTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             spatial_folds([0, 1], [0, 1], 1000, n_splits=5)
 
+    def test_bad_arguments(self):
+        with self.assertRaises(ValueError):
+            to_km([95.0], [0.0])
+        with self.assertRaises(ValueError):
+            block_ids([0.0], [0.0], 0.0)
+        with self.assertRaises(ValueError):
+            spatial_folds([0.0, 1.0], [0.0, 1.0], 10, n_splits=1)
+        with self.assertRaises(ValueError):
+            random_folds([0, 1], n_splits=3)
+        with self.assertRaises(ValueError):
+            buffer_train(np.array([0]), np.array([1]), np.zeros((2, 2)), -1.0)
+
+    def test_buffer_chunking_matches_naive(self):
+        rng = np.random.default_rng(4)
+        coords = rng.uniform(0, 100, (60, 2))
+        tr, te = np.arange(40), np.arange(40, 60)
+        got = buffer_train(tr, te, coords, 20.0)
+        d = np.sqrt(((coords[tr][:, None] - coords[te][None]) ** 2).sum(-1))
+        want = tr[(d > 20.0).all(axis=1)]
+        np.testing.assert_array_equal(got, want)
+
+    def test_oof_rejects_bad_predict_proba(self):
+        class OneColumn:
+            def fit(self, X, y):
+                return self
+
+            def predict_proba(self, X):
+                return np.zeros(len(X))
+
+        X = np.arange(20, dtype=float).reshape(10, 2)
+        y = np.array([0, 1] * 5)
+        folds = random_folds(y, n_splits=2)
+        with self.assertRaises(ValueError):
+            oof_predict(OneColumn, X, y, folds)
+
 
 class MetricsTest(unittest.TestCase):
     def test_auc_perfect_and_chance(self):
@@ -72,8 +107,24 @@ class MetricsTest(unittest.TestCase):
     def test_auc_undefined_single_class(self):
         self.assertTrue(np.isnan(auc(np.zeros(3), np.array([0.1, 0.2, 0.3]))))
 
+    def test_auc_rejects_nan_score(self):
+        with self.assertRaises(ValueError):
+            auc([0, 1], [0.2, float("nan")])
+
     def test_brier(self):
         self.assertAlmostEqual(brier([0, 1], [0.2, 0.8]), (0.04 + 0.04) / 2)
+
+    def test_bad_bins_and_fractions(self):
+        with self.assertRaises(ValueError):
+            calibration([0, 1], [0.2, 0.8], n_bins=0)
+        with self.assertRaises(ValueError):
+            lift([0, 1], [0.2, 0.8], fractions=(1.5,))
+        with self.assertRaises(ValueError):
+            lift([0, 1], [0.2, 0.8], fractions=())
+
+    def test_lift_n_is_actual_count(self):
+        out = lift([0, 1], [0.2, 0.8], fractions=(1.0,))
+        self.assertEqual(out[1.0]["n"], 2)
 
     def test_calibration_diagonal(self):
         rng = np.random.default_rng(0)
@@ -115,6 +166,12 @@ class DecideTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             choose_threshold([0, 1], [0.2, 0.8], "accuracy")
 
+    def test_bad_labels_and_empty(self):
+        with self.assertRaises(ValueError):
+            choose_threshold([0, 2], [0.2, 0.8])
+        with self.assertRaises(ValueError):
+            choose_threshold([], [])
+
 
 class AuditTest(unittest.TestCase):
     def test_inflation_positive_and_deterministic(self):
@@ -133,6 +190,13 @@ class AuditTest(unittest.TestCase):
         r = audit(lambda: KNN(k=5), X, y, lat, lon, block_km=200, seed=5)
         self.assertFalse(np.isnan(r["random_auc"]))
         self.assertFalse(np.isnan(r["blocked_auc"]))
+        self.assertIn("n_scored_random", r)
+
+    def test_invalid_model_arguments(self):
+        with self.assertRaises(ValueError):
+            KNN(k=0)
+        with self.assertRaises(ValueError):
+            LogisticRegression(lr=0.0)
 
 
 if __name__ == "__main__":
